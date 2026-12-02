@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DNPlus TV • Reproductor Directo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mpegts.js@latest/dist/mpegts.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #000000;
+            color: #f8fafc;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen bg-black flex flex-col items-center justify-center relative select-none">
+
+    <!-- Etiqueta discreta arriba a la izquierda -->
+    <div id="channelTag" class="hidden fixed top-3 left-3 z-30 bg-slate-950/85 border border-white/15 px-3 py-1.5 rounded-xl flex items-center gap-2 text-xs font-extrabold shadow-lg pointer-events-none">
+        <span class="w-2 h-2 rounded-full bg-red-500 animate-ping"></span>
+        <span id="channelCodeBadge" class="px-1.5 py-0.5 rounded bg-fuchsia-600 text-white font-mono text-[10px]">#0</span>
+        <span id="channelNameText" class="text-white truncate max-w-[200px] sm:max-w-xs">DNPlus TV</span>
+    </div>
+
+    <!-- Pantalla de carga -->
+    <div id="loadingBox" class="fixed inset-0 z-20 bg-[#07050f] flex flex-col items-center justify-center gap-3 p-4 text-center">
+        <div class="w-11 h-11 rounded-full border-4 border-fuchsia-500/30 border-t-fuchsia-400 animate-spin"></div>
+        <p id="statusText" class="text-xs sm:text-sm font-bold text-slate-200">Buscando señal del canal...</p>
+    </div>
+
+    <!-- Reproductor de video a pantalla completa -->
+    <video
+        id="tvPlayer"
+        class="hidden w-full h-full object-contain bg-black"
+        autoplay
+        playsinline
+        controls
+    ></video>
+
+    <!-- Marco web de respaldo si el enlace es web/embed -->
+    <iframe
+        id="webPlayer"
+        class="hidden w-full h-full border-0 bg-black"
+        allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+        allowfullscreen
+    ></iframe>
+
+    <!-- Aviso si no se encuentra el número en tv.json -->
+    <div id="notFoundBox" class="hidden fixed inset-0 z-30 bg-[#090714] flex flex-col items-center justify-center gap-3 p-6 text-center">
+        <i class="fa-solid fa-tv text-3xl text-fuchsia-400"></i>
+        <p class="text-sm font-black text-white">Canal no encontrado en tv.json</p>
+        <p id="notFoundDetail" class="text-xs text-slate-400 max-w-sm">Verifica que el número exista dentro de tv.json en el repositorio C5.</p>
+        <a href="./" class="mt-1 px-4 py-2 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-500 text-white text-xs font-black transition">
+            Ir a DNPlus IPTV Studio
+        </a>
+    </div>
+
+    <script>
+        (async function initNumericChannelRedirect() {
+            const videoEl = document.getElementById('tvPlayer');
+            const frameEl = document.getElementById('webPlayer');
+            const loadingBox = document.getElementById('loadingBox');
+            const statusText = document.getElementById('statusText');
+            const notFoundBox = document.getElementById('notFoundBox');
+            const notFoundDetail = document.getElementById('notFoundDetail');
+            const channelTag = document.getElementById('channelTag');
+            const channelCodeBadge = document.getElementById('channelCodeBadge');
+
+            // Extrae el número final de rutas tipo:
+            // /C5/index.html/1, /C5/1, /C5/21, /C5/169 o ?c=8848.m3u8
+            const params = new URLSearchParams(window.location.search);
+            let code = (params.get('c') || params.get('id') || params.get('ch') || '')
+                .replace(/\.m3u8$/i, '')
+                .trim();
+
+            if (!code) {
+                const cleanPath = (window.location.pathname || '').replace(/\/+$/, '');
+                const pathMatch = cleanPath.match(/\/([a-zA-Z0-9_-]+)$/);
+                if (pathMatch && pathMatch[1] && !/^index\.html$/i.test(pathMatch[1]) && !/^404\.html$/i.test(pathMatch[1]) && !/^C5$/i.test(pathMatch[1])) {
+                    code = pathMatch[1].replace(/\.m3u8$/i, '').trim();
+                }
+            }
+
+            if (!code) {
+                window.location.replace('./');
+                return;
+            }
+
+            if (channelCodeBadge) channelCodeBadge.textContent = `#${code}`;
+            if (statusText) statusText.textContent = `Cargando canal #${code}...`;
+
+            // Calcula la ruta base del repositorio (ej. /C5/) para encontrar tv.json siempre
+            const pathname = window.location.pathname || '/';
+            const c5Idx = pathname.toLowerCase().indexOf('/c5');
+            const repoBase = c5Idx >= 0 ? pathname.slice(0, c5Idx + 3) + '/' : './';
+
+            let streamUrl = '';
+
+            // 1. Revisar mapa local en el navegador si existe
+            try {
+                const localMap = JSON.parse(localStorage.getItem('dnplus_studio_short_map_v1') || 'null');
+                if (localMap && localMap[code]) {
+                    streamUrl = String(localMap[code]).trim();
+                }
+            } catch (e) {}
+
+            // 2. Consultar tv.json desde el repositorio
+            const jsonCandidates = [
+                `${repoBase}tv.json?t=${Date.now()}`,
+                `./tv.json?t=${Date.now()}`,
+                `https://dnplustv.github.io/C5/tv.json?t=${Date.now()}`
+            ];
+
+            for (let i = 0; i < jsonCandidates.length; i++) {
+                try {
+                    const res = await fetch(jsonCandidates[i], { cache: 'no-store' });
+                    if (res.ok) {
+                        const data = await res.json();
+                        if (data && typeof data === 'object' && data[code]) {
+                            streamUrl = String(data[code]).trim();
+                            break;
+                        }
+                    }
+                } catch (e) {}
+            }
+
+            if (!streamUrl || !/^https?:\/\//i.test(streamUrl)) {
+                loadingBox.classList.add('hidden');
+                if (notFoundDetail) {
+                    notFoundDetail.textContent = `No se encontró la clave "${code}" en tv.json.`;
+                }
+                notFoundBox.classList.remove('hidden');
+                return;
+            }
+
+            loadingBox.classList.add('hidden');
+            channelTag.classList.remove('hidden');
+
+            const isHls = /\.m3u8(\?|$)/i.test(streamUrl) || /\/hls\/|playlist\.m3u8|chunklist/i.test(streamUrl);
+            const isTs = !isHls && (/\.ts(\?|$)/i.test(streamUrl) || /\/live\/.*\/\d+$/i.test(streamUrl));
+            const isDirectVideo = isHls || isTs || /\.(mp4|mpg|mpeg|webm|ogg|m4v|mov)(\?|$)/i.test(streamUrl);
+
+            if (!isDirectVideo) {
+                const ytMatch = streamUrl.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/live\/)([a-zA-Z0-9_-]{6,})/);
+                frameEl.src = ytMatch ? `https://www.youtube.com/embed/${ytMatch[1]}?autoplay=1&rel=0` : streamUrl;
+                frameEl.classList.remove('hidden');
+                return;
+            }
+
+            videoEl.classList.remove('hidden');
+
+            if (isTs && typeof mpegts !== 'undefined' && mpegts.getFeatureList().mseLivePlayback) {
+                const player = mpegts.createPlayer({
+                    type: 'mpegts',
+                    isLive: true,
+                    url: streamUrl
+                }, {
+                    enableWorker: false,
+                    enableStashBuffer: false,
+                    stashInitialSize: 128,
+                    liveBufferLatencyChasing: true
+                });
+                player.attachMediaElement(videoEl);
+                player.load();
+                videoEl.play().catch(() => {
+                    videoEl.muted = true;
+                    videoEl.play().catch(() => {});
+                });
+            } else if (isHls && typeof Hls !== 'undefined' && Hls.isSupported()) {
+                const hls = new Hls({ enableWorker: false, lowLatencyMode: false });
+                hls.loadSource(streamUrl);
+                hls.attachMedia(videoEl);
+                hls.on(Hls.Events.MANIFEST_PARSED, () => {
+                    videoEl.play().catch(() => {
+                        videoEl.muted = true;
+                        videoEl.play().catch(() => {});
+                    });
+                });
+            } else {
+                videoEl.src = streamUrl;
+                videoEl.play().catch(() => {
+                    videoEl.muted = true;
+                    videoEl.play().catch(() => {});
+                });
+            }
+        })();
+    </script>
+</body>
+</html>
