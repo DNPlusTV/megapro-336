@@ -1,8 +1,21 @@
 {
+  "1": "https://tv.mitvparaguay.com/hls?id=trece&type=hls"
+  "2": "https://channel01-onlymex.akamaized.net/hls/live/2022749/event01/index.m3u8"
+  "5": "https://r.il.cdn-redge.media/livehls/oil/freetv/live/viva/live.livx/playlist.m3u8"
+  "6": "https://televisa-televisa-1-it.samsung.wurl.tv/playlist.m3u8"
   "8": "https://tv.mitvparaguay.com/hls?id=gen&type=hls"
   "9": "https://tv.mitvparaguay.com/hls?id=latele&type=hls"
-  "1": "https://tv.mitvparaguay.com/live/unicanal/playlist.m3u8",
-  "4135": "https://tecnotv.club/a7kg/playlist.m3u8",
-  "9710": "https://channel01-onlyme.live/hls/stream.m3u8",
-  "8848": "https://tv.mitvparaguay.com/live/trece/playlist.m3u8"
+  "10": "https://tv.mitvparaguay.com/hls?id=snt&type=hls"
+  "11": "https://tv.mitvparaguay.com/hls?id=c9n&type=hls"
+  "12": "https://tv.mitvparaguay.com/hls?id=a24&type=hls"
+  "13": "https://tv.mitvparaguay.com/hls?id=unicanal&type=hls"
+  "15": "https://tv.mitvparaguay.com/hls?id=americatv&type=hls"
+  "16": "https://tv.mitvparaguay.com/hls?id=abctv&type=hls"
+  "18": "https://streaming.onnethn.com/RCN_NOVELAS/playlist.m3u8"
+  "19": "https://dtsszjrztq9ti.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-yshah5p4v45g1/ToDoNovelas_ES.m3u8"
+  "24": "https://cdn-uw2-prod.tsv2.amagi.tv/linear/amg00658-canelamediainc-caneladeportes-rewardedtv/playlist.m3u8"
+  "29": "https://amc-amcespanol-1-us.plex.wurl.tv/playlist.m3u8"
+  "30": "https://dujft6o2exhah.cloudfront.net/mun_360p.m3u8
+  "31": "https://tv.mitvparaguay.com/hls?id=paraguaytv&type=hls"
+  "32": "http://45.184.109.10/live/69393EAE6ADBC65A68F942022362A202/51.m3u8"
 }
